@@ -65,9 +65,9 @@ chiikawa-codex-pet/
 └── hachiware/         # Hachiware / 小八
 ```
 
-Each character folder contains a `pet.json` manifest, the dated v2 sprite sheet, and a compatibility copy named `spritesheet.webp`.
+Each character folder contains a `pet.json` manifest, a versioned Codex v2 sprite sheet, and a compatibility copy named `spritesheet.webp`.
 
-每个角色文件夹均包含 `pet.json` 配置文件、带日期的 v2 精灵图，以及名为 `spritesheet.webp` 的兼容副本。
+每个角色文件夹均包含 `pet.json` 配置文件、带版本号的 Codex v2 精灵图，以及名为 `spritesheet.webp` 的兼容副本。
 
 ## Artwork Source and Disclaimer / 素材来源与声明
 
@@ -87,13 +87,13 @@ Artwork source: **Nagano, creator of Chiikawa**. The reference images were downl
 ### Usagi / 乌萨奇
 
 ```text
-6e707e4e5b5e15a1fbf1079bf6a20240cfe5ecd5a7d9cb4a1239b06fe4d16a8f
+9d952e0304ce0d38827cf05ecb8c528da95c6ddd7cd71c5f0321bdecc11fb5f7
 ```
 
 ### Hachiware / 小八
 
 ```text
-888af48be6ad2abb78642c7dc58971fb715c89f4f4b9874b954d70e39da8f8cf
+2c9ce1a90e8efc459f85f6b0aaea23d4824abeb5e0fe3118092a50113126f518
 ```
 
 </details>
