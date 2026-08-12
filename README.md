@@ -1,8 +1,8 @@
 # Chiikawa Family Codex Pets
 
-An unofficial, fan-made desktop pet pack for Codex, featuring **Chiikawa**, **Usagi**, and **Hachiware**. Each character uses the Codex v2 sprite format with calm animation timing, multiple original expressions, and 16 mouse-look directions.
+An unofficial, fan-made desktop pet pack for Codex, featuring **Chiikawa**, **Usagi**, and **Hachiware**. Each character uses an 11-row Codex sprite sheet with calm animation timing, multiple original expressions, and 16 mouse-look directions.
 
-一套非官方的 Codex 桌宠包，包含 **吉伊（Chiikawa）**、**乌萨奇（Usagi）** 和 **小八（Hachiware）**。三个角色均使用 Codex v2 精灵图格式，保留多种原始表情，并采用较舒缓的动画节奏和 16 个鼠标视线方向。
+一套非官方的 Codex 桌宠包，包含 **吉伊（Chiikawa）**、**乌萨奇（Usagi）** 和 **小八（Hachiware）**。三个角色均使用包含 11 行动画的 Codex 精灵图，保留多种原始表情，并采用较舒缓的动画节奏和 16 个鼠标视线方向。
 
 <p align="center">
   <a href="https://github.com/hyc1228/chiikawa-codex-pet/archive/refs/heads/main.zip"><strong>Download all pets / 下载全部桌宠</strong></a>
@@ -43,7 +43,7 @@ Each card loops through the pet's real Codex sprite frames: idle, dragging, happ
 ## Features / 特点
 
 - Three separately selectable Codex desktop pets. / 三个可以分别选择的 Codex 桌宠。
-- Codex v2 sprite sheets with 11 animation rows. / 使用包含 11 行动画的 Codex v2 精灵图。
+- Codex sprite sheets with 11 animation rows. / 使用包含 11 行动画的 Codex 精灵图。
 - Sixteen subtle mouse-look directions for each character. / 每个角色均包含 16 个轻微的鼠标视线方向。
 - Short idle blinks and restrained movement to avoid rapid frame switching. / 缩短闲置眨眼过程，并控制动作幅度，避免快速切帧。
 - Transparent backgrounds with no added floor shadow or gray backing. / 使用透明背景，不添加地面阴影或灰色底图。
@@ -89,9 +89,9 @@ chiikawa-codex-pet/
 └── hachiware/         # Hachiware / 小八
 ```
 
-Each character folder contains a `pet.json` manifest, a versioned Codex v2 sprite sheet, and a compatibility copy named `spritesheet.webp`.
+Each character folder contains one `pet.json` manifest and one canonical sprite sheet named `spritesheet.webp`.
 
-每个角色文件夹均包含 `pet.json` 配置文件、带版本号的 Codex v2 精灵图，以及名为 `spritesheet.webp` 的兼容副本。
+每个角色文件夹只包含一个 `pet.json` 配置文件和一个名为 `spritesheet.webp` 的正式精灵图。
 
 ## Artwork Source and Disclaimer / 素材来源与声明
 
