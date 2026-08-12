@@ -8,35 +8,39 @@ An unofficial, fan-made desktop pet pack for Codex, featuring **Chiikawa**, **Us
   <a href="https://github.com/hyc1228/chiikawa-codex-pet/archive/refs/heads/main.zip"><strong>Download all pets / 下载全部桌宠</strong></a>
 </p>
 
-## Preview / 角色预览
+## Character Showcase / 角色展示
+
+Each character is shown in two parts: the key-frame overview comes first, followed by the animated action preview. The GIFs use the real Codex sprite frames and play at a relaxed speed so every expression is easy to see.
+
+每个角色都分成两部分展示：先放关键帧总览，再放动作动图。动图直接使用桌宠在 Codex 中的正式精灵帧，并适当放慢播放节奏，方便看清每个表情和动作。
 
 ### Chiikawa / 吉伊
+
+#### Key Frames / 关键帧
 
 ![Chiikawa Codex desktop pet preview](assets/previews/chiikawa.png)
 
-### Usagi / 乌萨奇
-
-![Usagi Codex desktop pet preview](assets/previews/usagi.png)
-
-### Hachiware / 小八
-
-![Hachiware Codex desktop pet preview](assets/previews/hachiware.png)
-
-## Animation Showcase / 动作展示
-
-Each card loops through the pet's real Codex sprite frames: idle, dragging, happy, jumping, reaction, thinking, working, reviewing, and mouse-look directions. The README playback is intentionally relaxed so every expression is easy to see.
-
-每张卡片都直接播放桌宠在 Codex 中使用的正式精灵帧，依次展示待机、拖拽、开心、跳跃、情绪反馈、思考等待、工作、检查和视线跟随。README 中的播放节奏经过适当放慢，方便看清每个表情和动作。
-
-### Chiikawa / 吉伊
+#### Animated Actions / 动作动图
 
 ![Chiikawa animated Codex pet actions](assets/animations/chiikawa-actions.gif)
 
 ### Usagi / 乌萨奇
 
+#### Key Frames / 关键帧
+
+![Usagi Codex desktop pet preview](assets/previews/usagi.png)
+
+#### Animated Actions / 动作动图
+
 ![Usagi animated Codex pet actions](assets/animations/usagi-actions.gif)
 
 ### Hachiware / 小八
+
+#### Key Frames / 关键帧
+
+![Hachiware Codex desktop pet preview](assets/previews/hachiware.png)
+
+#### Animated Actions / 动作动图
 
 ![Hachiware animated Codex pet actions](assets/animations/hachiware-actions.gif)
 
