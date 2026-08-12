@@ -88,6 +88,7 @@ Each character is shown in two parts: the key-frame overview comes first, follow
 - Three independently installable Codex desktop pets. / 三个可以独立安装的 Codex 桌宠。
 - Codex v2 sprite sheets with 11 animation rows. / 使用包含 11 行动画的 Codex v2 精灵图。
 - Sixteen mouse-look directions for each character. / 每个角色均包含 16 个鼠标视线方向。
+- Balanced visual scale across all three characters. / 三个角色采用统一的视觉尺寸比例。
 - Calm animation timing with restrained movement. / 采用较舒缓的动画节奏和克制的动作幅度。
 - Transparent backgrounds with no added floor shadow or gray backing. / 使用透明背景，不添加地面阴影或灰色底图。
 - Multiple redrawn expressions across different Codex states. / 在不同 Codex 状态中使用多种重绘表情。
