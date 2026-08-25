@@ -1,0 +1,329 @@
+diff --git a/src-tauri/Cargo.toml b/src-tauri/Cargo.toml
+index 5bfd59e..5dd46f8 100644
+--- a/src-tauri/Cargo.toml
++++ b/src-tauri/Cargo.toml
+@@ -25,6 +25,7 @@ log = "0.4"
+ env_logger = "0.11"
+ thiserror = "1"
+ image = { version = "0.25", default-features = false, features = ["png", "webp"] }
++rusqlite = { version = "0.32", features = ["bundled"] }
+ 
+ [features]
+ default = ["custom-protocol"]
+diff --git a/src-tauri/src/codex_monitor.rs b/src-tauri/src/codex_monitor.rs
+index 2799649..3871985 100644
+--- a/src-tauri/src/codex_monitor.rs
++++ b/src-tauri/src/codex_monitor.rs
+@@ -50,6 +50,7 @@ impl CodexMonitor {
+         let mut hermes_cursor = FileCursor::default();
+         let mut antigravity_conversation_cursor = BinaryFileCursor::default();
+         let mut antigravity_brain_cursor = MetadataCursor::default();
++        let mut cursor_db_cursor = CursorDbCursor::default();
+ 
+         while !self.cancellation_token.is_cancelled() {
+             let (
+@@ -59,6 +60,7 @@ impl CodexMonitor {
+                 openclaw_path,
+                 hermes_path,
+                 antigravity_path,
++                cursor_path,
+             ) = {
+                 let sm = self.state_machine.lock().await;
+                 (
+@@ -68,6 +70,7 @@ impl CodexMonitor {
+                     enabled_source_path(&sm, "openclaw"),
+                     enabled_source_path(&sm, "hermes"),
+                     enabled_source_path(&sm, "antigravity"),
++                    enabled_source_path(&sm, "cursor"),
+                 )
+             };
+ 
+@@ -152,6 +155,15 @@ impl CodexMonitor {
+                 }
+             }
+ 
++            if let Some(db_path) = cursor_path.as_deref().filter(|path| path.exists()) {
++                if let Err(e) =
++                    poll_cursor_db_source(db_path, &mut cursor_db_cursor, &self.state_machine)
++                        .await
++                {
++                    log::warn!("Cursor monitor poll failed: {}", e);
++                }
++            }
++
+             tokio::select! {
+                 _ = self.cancellation_token.cancelled() => break,
+                 _ = tokio::time::sleep(Duration::from_millis(700)) => {}
+@@ -827,6 +839,111 @@ async fn poll_opencode_source(
+     Ok(())
+ }
+ 
++/// Tracks the newest `recency` timestamp seen in Cursor's composerHeaders table.
++#[derive(Default)]
++struct CursorDbCursor {
++    initialized: bool,
++    last_recency: i64,
++}
++
++/// Polls Cursor IDE's globalStorage SQLite DB (state.vscdb). The composerHeaders
++/// table keeps one row per conversation whose `recency` advances on every agent
++/// step; the `value` JSON head carries the latest action subtitle and flags.
++async fn poll_cursor_db_source(
++    db_path: &Path,
++    cursor: &mut CursorDbCursor,
++    state_machine: &Arc<Mutex<PetStateMachine>>,
++) -> Result<(), Box<dyn std::error::Error>> {
++    if !cursor.initialized {
++        // Start at the current tip so stale history is not replayed on launch.
++        cursor.last_recency = query_cursor_max_recency(db_path)?;
++        cursor.initialized = true;
++        return Ok(());
++    }
++
++    // All rusqlite types stay inside the sync helpers: they are not Send and
++    // must not be held across an await point.
++    let rows = query_cursor_headers(db_path, cursor.last_recency)?;
++
++    for (recency, value) in rows {
++        cursor.last_recency = cursor.last_recency.max(recency);
++        if let Some(act) = cursor_header_to_activity(&value) {
++            emit_activity(state_machine, "cursor", act).await;
++        }
++    }
++
++    Ok(())
++}
++
++fn open_cursor_db(db_path: &Path) -> Result<rusqlite::Connection, Box<dyn std::error::Error>> {
++    let conn = rusqlite::Connection::open_with_flags(
++        db_path,
++        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
++    )?;
++    conn.busy_timeout(Duration::from_millis(150))?;
++    Ok(conn)
++}
++
++fn query_cursor_max_recency(db_path: &Path) -> Result<i64, Box<dyn std::error::Error>> {
++    let conn = open_cursor_db(db_path)?;
++    let max: Option<i64> = conn
++        .query_row("SELECT MAX(recency) FROM composerHeaders", [], |row| {
++            row.get(0)
++        })
++        .unwrap_or(None);
++    Ok(max.unwrap_or(0))
++}
++
++fn query_cursor_headers(
++    db_path: &Path,
++    after_recency: i64,
++) -> Result<Vec<(i64, String)>, Box<dyn std::error::Error>> {
++    let conn = open_cursor_db(db_path)?;
++    let mut stmt = conn.prepare(
++        "SELECT recency, value FROM composerHeaders \
++         WHERE recency > ?1 AND composerId != 'empty-state-draft' \
++         ORDER BY recency ASC LIMIT 20",
++    )?;
++    let rows = stmt
++        .query_map([after_recency], |row| {
++            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
++        })?
++        .collect::<Result<Vec<_>, _>>()?;
++    Ok(rows)
++}
++
++fn cursor_header_to_activity(raw_value: &str) -> Option<CodexActivity> {
++    let head: Value = serde_json::from_str(raw_value).ok()?;
++
++    if head.get("isDraft").and_then(Value::as_bool) == Some(true) {
++        return None;
++    }
++
++    if head
++        .get("hasBlockingPendingActions")
++        .and_then(Value::as_bool)
++        == Some(true)
++    {
++        return Some(activity(MSG_WAITING_INPUT, "Needs your input"));
++    }
++
++    let subtitle = head
++        .get("subtitle")
++        .and_then(Value::as_str)
++        .map(str::trim)
++        .filter(|text| !text.is_empty());
++    if let Some(subtitle) = subtitle {
++        return Some(activity(MSG_PROCESSING, subtitle));
++    }
++
++    let name = head
++        .get("name")
++        .and_then(Value::as_str)
++        .map(str::trim)
++        .filter(|text| !text.is_empty());
++    Some(activity(MSG_PROCESSING, name.unwrap_or("Working...")))
++}
++
+ struct OpencodeRow {
+     time_created: i64,
+     role: Option<String>,
+diff --git a/src-tauri/src/main.rs b/src-tauri/src/main.rs
+index e4742fb..439d919 100644
+--- a/src-tauri/src/main.rs
++++ b/src-tauri/src/main.rs
+@@ -171,6 +171,13 @@ async fn get_live_sources_status(
+             "focusTarget": focus_targets.get("antigravity"),
+             "defaultFocusTarget": default_focus_targets.get("antigravity"),
+         },
++        "cursor": {
++            "enabled": sm.cursor_monitor_enabled(),
++            "path": paths.get("cursor"),
++            "defaultPath": defaults.get("cursor"),
++            "focusTarget": focus_targets.get("cursor"),
++            "defaultFocusTarget": default_focus_targets.get("cursor"),
++        },
+         "prefixEnabled": sm.live_source_prefix_enabled(),
+     }))
+ }
+diff --git a/src-tauri/src/state_machine.rs b/src-tauri/src/state_machine.rs
+index 2a344f2..35e72c7 100644
+--- a/src-tauri/src/state_machine.rs
++++ b/src-tauri/src/state_machine.rs
+@@ -30,6 +30,7 @@ pub struct PetStateMachine {
+     openclaw_monitor_enabled: bool,
+     hermes_monitor_enabled: bool,
+     antigravity_monitor_enabled: bool,
++    cursor_monitor_enabled: bool,
+     live_source_paths: HashMap<String, String>,
+     live_source_focus_targets: HashMap<String, String>,
+     live_source_prefix_enabled: bool,
+@@ -57,6 +58,7 @@ impl PetStateMachine {
+                 &settings,
+                 "antigravity",
+             ),
++            cursor_monitor_enabled: live_source_enabled_from_settings(&settings, "cursor"),
+             live_source_paths: live_source_paths_from_settings(&settings),
+             live_source_focus_targets: live_source_focus_targets_from_settings(&settings),
+             live_source_prefix_enabled: settings.live_source_prefix_enabled,
+@@ -117,6 +119,10 @@ impl PetStateMachine {
+         self.antigravity_monitor_enabled
+     }
+ 
++    pub fn cursor_monitor_enabled(&self) -> bool {
++        self.cursor_monitor_enabled
++    }
++
+     pub fn live_source_enabled(&self, source: &str) -> bool {
+         match source {
+             "codex" => self.codex_monitor_enabled,
+@@ -125,6 +131,7 @@ impl PetStateMachine {
+             "openclaw" => self.openclaw_monitor_enabled,
+             "hermes" => self.hermes_monitor_enabled,
+             "antigravity" => self.antigravity_monitor_enabled,
++            "cursor" => self.cursor_monitor_enabled,
+             _ => false,
+         }
+     }
+@@ -155,6 +162,10 @@ impl PetStateMachine {
+                 self.antigravity_monitor_enabled = enabled;
+                 true
+             }
++            "cursor" => {
++                self.cursor_monitor_enabled = enabled;
++                true
++            }
+             _ => false,
+         };
+ 
+@@ -348,6 +359,7 @@ impl PetStateMachine {
+                 ("openclaw".to_string(), self.openclaw_monitor_enabled),
+                 ("hermes".to_string(), self.hermes_monitor_enabled),
+                 ("antigravity".to_string(), self.antigravity_monitor_enabled),
++                ("cursor".to_string(), self.cursor_monitor_enabled),
+             ]),
+             live_source_prefix_enabled: self.live_source_prefix_enabled,
+             language: self.language.clone(),
+@@ -377,9 +389,19 @@ pub fn default_live_source_paths() -> HashMap<String, String> {
+             "antigravity".to_string(),
+             home_path([".gemini", "antigravity"]),
+         ),
++        ("cursor".to_string(), default_cursor_path()),
+     ])
+ }
+ 
++fn default_cursor_path() -> String {
++    // Cursor IDE stores composer session headers in its globalStorage SQLite DB.
++    // Windows: %APPDATA%\Cursor\..., macOS: ~/Library/Application Support/Cursor/...
++    path_from_base(
++        dirs::config_dir().or_else(dirs::home_dir),
++        ["Cursor", "User", "globalStorage", "state.vscdb"],
++    )
++}
++
+ pub fn default_live_source_focus_targets() -> HashMap<String, String> {
+     HashMap::from([
+         ("codex".to_string(), "app:Codex".to_string()),
+@@ -391,6 +413,7 @@ pub fn default_live_source_focus_targets() -> HashMap<String, String> {
+         ),
+         ("hermes".to_string(), "app:Terminal".to_string()),
+         ("antigravity".to_string(), "app:Antigravity".to_string()),
++        ("cursor".to_string(), "app:Cursor".to_string()),
+     ])
+ }
+ 
+@@ -469,7 +492,7 @@ fn is_known_live_source(source: &str) -> bool {
+     known_live_sources().contains(&source)
+ }
+ 
+-fn known_live_sources() -> [&'static str; 6] {
++fn known_live_sources() -> [&'static str; 7] {
+     [
+         "codex",
+         "claude",
+@@ -477,6 +500,7 @@ fn known_live_sources() -> [&'static str; 6] {
+         "openclaw",
+         "hermes",
+         "antigravity",
++        "cursor",
+     ]
+ }
+ 
+@@ -506,6 +530,7 @@ fn source_label(source: &str) -> &str {
+         "openclaw" => "OpenClaw",
+         "hermes" => "Hermes Agent",
+         "antigravity" => "Antigravity",
++        "cursor" => "Cursor",
+         _ => source,
+     }
+ }
+diff --git a/src/App.jsx b/src/App.jsx
+index a61570f..3ff041b 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -35,6 +35,7 @@ function App() {
+     openclaw: { ...EMPTY_LIVE_SOURCE_STATUS },
+     hermes: { ...EMPTY_LIVE_SOURCE_STATUS },
+     antigravity: { ...EMPTY_LIVE_SOURCE_STATUS },
++    cursor: { ...EMPTY_LIVE_SOURCE_STATUS },
+   })
+   const [liveSourcePrefixEnabled, setLiveSourcePrefixEnabled] = useState(false)
+   const [petScale, setPetScale] = useState(DEFAULT_PET_SCALE)
+@@ -284,6 +285,7 @@ function App() {
+         openclaw: { ...EMPTY_LIVE_SOURCE_STATUS, ...(status.openclaw || {}) },
+         hermes: { ...EMPTY_LIVE_SOURCE_STATUS, ...(status.hermes || {}) },
+         antigravity: { ...EMPTY_LIVE_SOURCE_STATUS, ...(status.antigravity || {}) },
++        cursor: { ...EMPTY_LIVE_SOURCE_STATUS, ...(status.cursor || {}) },
+       })
+     } catch (e) {
+       console.error('Failed to load live source status:', e)
+diff --git a/src/constants.js b/src/constants.js
+index a5927b4..6fd63c5 100644
+--- a/src/constants.js
++++ b/src/constants.js
+@@ -21,6 +21,7 @@ export const LIVE_SOURCES = [
+   { key: 'openclaw', label: 'OpenClaw' },
+   { key: 'hermes', label: 'Hermes Agent' },
+   { key: 'antigravity', label: 'Antigravity' },
++  { key: 'cursor', label: 'Cursor' },
+ ]
+ 
+ export const EMPTY_LIVE_SOURCE_STATUS = {

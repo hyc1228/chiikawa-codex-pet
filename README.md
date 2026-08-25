@@ -1,8 +1,8 @@
 # Chikawa Codex Parts
 
-An unofficial, fan-made Codex desktop pet collection featuring **Chiikawa**, **Usagi**, and **Hachiware**. Download one character or install the complete three-character set.
+An unofficial, fan-made Codex desktop pet collection featuring **Chiikawa**, **Usagi**, and **Hachiware**. Download one character or install the complete three-character set. Beyond Codex, the same pets can also watch **Claude Code, Cursor, and more** via the open-source agent-pet project — see [Use Beyond Codex with agent-pet](#use-beyond-codex-with-agent-pet--通过-agent-pet-在其他-ai-工具中使用).
 
-一套非官方的 Codex 桌宠合集，包含 **吉伊（Chiikawa）**、**乌萨奇（Usagi）** 和 **小八（Hachiware）**。你可以只下载一个角色，也可以一次安装三个角色。
+一套非官方的 Codex 桌宠合集，包含 **吉伊（Chiikawa）**、**乌萨奇（Usagi）** 和 **小八（Hachiware）**。你可以只下载一个角色，也可以一次安装三个角色。除 Codex 外，这些桌宠还可以通过开源项目 agent-pet 监控 **Claude Code、Cursor 等更多 AI 工具**——详见 [通过 agent-pet 在其他 AI 工具中使用](#use-beyond-codex-with-agent-pet--通过-agent-pet-在其他-ai-工具中使用)。
 
 <p align="center">
   <a href="downloads/chikawa-codex-parts-all.zip?raw=1"><strong>Download all three / 下载全部三个角色</strong></a>
@@ -46,6 +46,55 @@ To install all three, send this prompt to Codex:
 If a folder with the same name already exists, rename it as a backup before copying the new version.
 
 如果目标位置已经存在同名文件夹，建议先将旧文件夹改名备份，再复制新版本。
+
+## Use Beyond Codex with agent-pet / 通过 agent-pet 在其他 AI 工具中使用
+
+These pets are no longer Codex-only. With the open-source [agent-pet](https://github.com/xiangking/agent-pet) project (a cross-platform Tauri desktop pet), the same characters can live on your desktop and react to **Claude Code, Codex CLI, Cursor IDE, opencode, OpenClaw, Hermes Agent, and Antigravity** — thinking, running tools, succeeding, failing, and waiting for your input.
+
+这些桌宠不再只属于 Codex。借助开源项目 [agent-pet](https://github.com/xiangking/agent-pet)（跨平台的 Tauri 桌宠应用），同样的角色可以常驻桌面，并对 **Claude Code、Codex CLI、Cursor IDE、opencode、OpenClaw、Hermes Agent、Antigravity** 的工作状态做出反应——思考、跑工具、成功、失败、等待确认都有对应动作。
+
+Upstream agent-pet currently only accepts v1 sprite sheets (8×9 grid, 1536×1872). The characters in this repository use the newer Codex v2 format (8×11 grid, 1536×2288, with 16 mouse-look directions), so this repository ships ready-to-apply patches in [`patches/agent-pet/`](patches/agent-pet/):
+
+上游 agent-pet 目前只接受 v1 精灵图（8×9 网格，1536×1872）。本仓库的角色使用更新的 Codex v2 格式（8×11 网格，1536×2288，含 16 个视线方向），因此仓库在 [`patches/agent-pet/`](patches/agent-pet/) 中提供了可直接应用的补丁：
+
+| Patch / 补丁 | Purpose / 作用 | Required / 是否必需 |
+| --- | --- | --- |
+| `0001-support-v2-spritesheets.patch` | Accept v2 (8×11) sprite sheets in the renderer and validator / 让渲染器和校验器接受 v2（8×11）精灵图 | Yes / 必需 |
+| `0002-add-cursor-monitor.patch` | Add a Cursor IDE live source (polls Cursor's session database via bundled SQLite) / 新增 Cursor IDE 监控源（通过内嵌 SQLite 轮询 Cursor 的会话数据库） | Optional / 可选 |
+
+### Let your AI install it / 让你的 AI 帮你安装
+
+Send this prompt to Claude Code (or any coding agent). Prerequisites: Node.js 18+ and Rust with platform build tools.
+
+把下面这段话发给 Claude Code（或任意编程 agent）。前置要求：Node.js 18+、Rust 及所在平台的构建工具。
+
+```text
+请帮我安装 agent-pet 桌宠并使用 chiikawa-codex-pet 的角色：
+1. 克隆 https://github.com/xiangking/agent-pet 和 https://github.com/hyc1228/chiikawa-codex-pet。
+2. 在 agent-pet 目录中依次执行 git apply 应用 chiikawa-codex-pet/patches/agent-pet/ 下的
+   0001-support-v2-spritesheets.patch 和 0002-add-cursor-monitor.patch。
+3. 运行 npm install 和 npm run tauri build 完成编译。
+4. 把 chiikawa、usagi、hachiware 三个角色文件夹（各含 pet.json 和 spritesheet.webp）
+   复制到 agent-pet 的用户宠物目录：Windows 是 %APPDATA%\agent-pet\pets\，
+   macOS 是 ~/Library/Application Support/agent-pet/pets/，Linux 是 ~/.config/agent-pet/pets/。
+5. 启动编译出的 agent-pet，在设置中选择角色，并打开需要监控的 AI 工具开关。
+```
+
+### Manual steps / 手动步骤
+
+```bash
+git clone https://github.com/xiangking/agent-pet.git
+git clone https://github.com/hyc1228/chiikawa-codex-pet.git
+cd agent-pet
+git apply ../chiikawa-codex-pet/patches/agent-pet/0001-support-v2-spritesheets.patch
+git apply ../chiikawa-codex-pet/patches/agent-pet/0002-add-cursor-monitor.patch
+npm install
+npm run tauri build
+```
+
+Then copy the character folders into agent-pet's user pets directory (see the prompt above for per-platform paths), launch the built app, and pick a character in its settings. The pets in `~/.codex/pets/` and agent-pet's directory are independent copies — Codex keeps working untouched.
+
+然后把角色文件夹复制到 agent-pet 的用户宠物目录（各平台路径见上方提示词），启动编译出的应用并在设置中选择角色。`~/.codex/pets/` 与 agent-pet 目录中的宠物互为独立副本，Codex 侧不受任何影响。
 
 ## Character Showcase / 角色展示
 
@@ -101,6 +150,8 @@ chiikawa-codex-pet/
 │   ├── previews/      # Key-frame previews / 关键帧预览
 │   └── animations/    # Action GIFs / 动作动图
 ├── downloads/         # Single-character and complete ZIP packages / 下载包
+├── patches/
+│   └── agent-pet/     # Patches for using these pets with agent-pet / 用于 agent-pet 的补丁
 ├── chiikawa/          # Chiikawa / 吉伊
 ├── usagi/             # Usagi / 乌萨奇
 └── hachiware/         # Hachiware / 小八

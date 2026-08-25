@@ -1,0 +1,36 @@
+diff --git a/src-tauri/src/pet.rs b/src-tauri/src/pet.rs
+index 1b34597..91a1ae1 100644
+--- a/src-tauri/src/pet.rs
++++ b/src-tauri/src/pet.rs
+@@ -397,10 +397,15 @@ pub fn validate_spritesheet(path: &Path) -> Result<(u32, u32), PetError> {
+     validate_spritesheet_extension(path)?;
+ 
+     let dimensions = image::image_dimensions(path)?;
+-    if dimensions != (ATLAS_WIDTH, ATLAS_HEIGHT) {
++    // v1 sheets are 8x9 cells (1536x1872); Codex v2 sheets add two look-direction
++    // rows for an 8x11 grid (1536x2288). Accept both.
++    let v2_atlas_height = 11 * CELL_HEIGHT;
++    if dimensions.0 != ATLAS_WIDTH
++        || (dimensions.1 != ATLAS_HEIGHT && dimensions.1 != v2_atlas_height)
++    {
+         return Err(PetError::InvalidSpritesheet(format!(
+-            "Expected {}x{}, got {}x{}",
+-            ATLAS_WIDTH, ATLAS_HEIGHT, dimensions.0, dimensions.1,
++            "Expected {}x{} or {}x{}, got {}x{}",
++            ATLAS_WIDTH, ATLAS_HEIGHT, ATLAS_WIDTH, v2_atlas_height, dimensions.0, dimensions.1,
+         )));
+     }
+ 
+diff --git a/src/PetWindow.jsx b/src/PetWindow.jsx
+index 4ec7b9f..b72168a 100644
+--- a/src/PetWindow.jsx
++++ b/src/PetWindow.jsx
+@@ -40,7 +40,7 @@ function PetWindow({
+           style={{
+             backgroundImage: `url(${spritesheet})`,
+             backgroundPosition: getBackgroundPosition(),
+-            backgroundSize: `${ATLAS_WIDTH * petScale}px ${ATLAS_HEIGHT * petScale}px`,
++            backgroundSize: `${ATLAS_WIDTH * petScale}px auto`,
+             width: displayWidth,
+             height: displayHeight,
+           }}
