@@ -61,6 +61,9 @@ Upstream agent-pet currently only accepts v1 sprite sheets (8×9 grid, 1536×187
 | --- | --- | --- |
 | `0001-support-v2-spritesheets.patch` | Accept v2 (8×11) sprite sheets in the renderer and validator / 让渲染器和校验器接受 v2（8×11）精灵图 | Yes / 必需 |
 | `0002-add-cursor-monitor.patch` | Add a Cursor IDE live source (polls Cursor's session database via bundled SQLite) / 新增 Cursor IDE 监控源（通过内嵌 SQLite 轮询 Cursor 的会话数据库） | Optional / 可选 |
+| `0003-monitor-robustness.patch` | Keep the Claude Code monitor alive when session logs contain non-UTF-8 bytes, and log the reason whenever a sprite sheet is rejected / 会话日志含非 UTF-8 字节时 Claude Code 监控不再罢工，并在精灵图被拒时输出具体原因 | Recommended / 推荐 |
+
+Apply the patches in numeric order. / 请按编号顺序应用补丁。
 
 ### Let your AI install it / 让你的 AI 帮你安装
 
@@ -71,13 +74,16 @@ Send this prompt to Claude Code (or any coding agent). Prerequisites: Node.js 18
 ```text
 请帮我安装 agent-pet 桌宠并使用 chiikawa-codex-pet 的角色：
 1. 克隆 https://github.com/xiangking/agent-pet 和 https://github.com/hyc1228/chiikawa-codex-pet。
-2. 在 agent-pet 目录中依次执行 git apply 应用 chiikawa-codex-pet/patches/agent-pet/ 下的
-   0001-support-v2-spritesheets.patch 和 0002-add-cursor-monitor.patch。
-3. 运行 npm install 和 npm run tauri build 完成编译。
-4. 把 chiikawa、usagi、hachiware 三个角色文件夹（各含 pet.json 和 spritesheet.webp）
-   复制到 agent-pet 的用户宠物目录：Windows 是 %APPDATA%\agent-pet\pets\，
-   macOS 是 ~/Library/Application Support/agent-pet/pets/，Linux 是 ~/.config/agent-pet/pets/。
+2. 在 agent-pet 目录中按编号顺序 git apply 应用 chiikawa-codex-pet/patches/agent-pet/ 下的
+   0001、0002、0003 三个 .patch 文件。
+3. 把 chiikawa、usagi、hachiware 三个角色文件夹（各含 pet.json 和 spritesheet.webp）
+   复制到 agent-pet 仓库根目录的 pets/ 文件夹里（内置宠物目录，任何方式启动都能找到）。
+   注意：不要放到 %APPDATA%，如果你运行在沙箱/打包应用里，写 AppData 会被虚拟化重定向，
+   用户自己启动 agent-pet 时会看不到这些文件。
+4. 运行 npm install 和 npm run tauri build 完成编译。
 5. 启动编译出的 agent-pet，在设置中选择角色，并打开需要监控的 AI 工具开关。
+6. 最后提醒用户亲自用文件资源管理器打开 agent-pet 仓库的 pets/ 目录，
+   确认三个角色文件夹和其中的文件真实存在。
 ```
 
 ### Manual steps / 手动步骤
@@ -88,13 +94,35 @@ git clone https://github.com/hyc1228/chiikawa-codex-pet.git
 cd agent-pet
 git apply ../chiikawa-codex-pet/patches/agent-pet/0001-support-v2-spritesheets.patch
 git apply ../chiikawa-codex-pet/patches/agent-pet/0002-add-cursor-monitor.patch
+git apply ../chiikawa-codex-pet/patches/agent-pet/0003-monitor-robustness.patch
+cp -r ../chiikawa-codex-pet/chiikawa ../chiikawa-codex-pet/usagi ../chiikawa-codex-pet/hachiware pets/
 npm install
 npm run tauri build
 ```
 
-Then copy the character folders into agent-pet's user pets directory (see the prompt above for per-platform paths), launch the built app, and pick a character in its settings. The pets in `~/.codex/pets/` and agent-pet's directory are independent copies — Codex keeps working untouched.
+Copying the character folders into agent-pet's own `pets/` folder (the built-in pets directory) is the most reliable option — it works no matter how the app is launched. The per-user directory (`%APPDATA%\agent-pet\pets\` on Windows, `~/Library/Application Support/agent-pet/pets/` on macOS, `~/.config/agent-pet/pets/` on Linux) also works, but see the troubleshooting note below if you install with an AI assistant. The pets in `~/.codex/pets/` and agent-pet's directories are independent copies — Codex keeps working untouched.
 
-然后把角色文件夹复制到 agent-pet 的用户宠物目录（各平台路径见上方提示词），启动编译出的应用并在设置中选择角色。`~/.codex/pets/` 与 agent-pet 目录中的宠物互为独立副本，Codex 侧不受任何影响。
+把角色文件夹复制进 agent-pet 仓库自己的 `pets/` 文件夹（内置宠物目录）是最稳妥的方式——无论应用以什么方式启动都能找到。用户级目录（Windows 为 `%APPDATA%\agent-pet\pets\`，macOS 为 `~/Library/Application Support/agent-pet/pets/`，Linux 为 `~/.config/agent-pet/pets/`）同样可用，但如果你是让 AI 助手代装的，请务必阅读下方的常见问题。`~/.codex/pets/` 与 agent-pet 目录中的宠物互为独立副本，Codex 侧不受任何影响。
+
+### Troubleshooting / 常见问题
+
+**Pets vanish when agent-pet auto-starts or is launched manually, even though your AI assistant says it installed them / 让 AI 助手装好后，自己启动（或开机自启）agent-pet 却看不到角色**
+
+If you asked an AI coding assistant (Claude Code in the packaged Claude desktop app, or similar) to copy the pets into `%APPDATA%\agent-pet\pets\`, Windows may have silently redirected those writes into the AI app's own sandbox (MSIX AppData virtualization). The files then only exist for processes started by the AI app — agent-pet launched by you or by Windows startup sees an empty folder. Fix: put the character folders into agent-pet's own `pets/` folder inside the repository instead, or open `%APPDATA%\agent-pet\pets\` in File Explorer yourself and verify the files are really there (if the folder looks empty, copy the files in manually).
+
+如果你让 AI 编程助手（例如打包版 Claude 桌面应用里的 Claude Code）把角色复制到 `%APPDATA%\agent-pet\pets\`，Windows 可能把这些写入悄悄重定向进了 AI 应用自己的沙箱（MSIX AppData 虚拟化）。结果是这些文件只有 AI 应用启动的进程才看得见——你自己双击或开机自启的 agent-pet 看到的是空目录。解决办法：改为把角色文件夹放进 agent-pet 仓库自己的 `pets/` 文件夹；或亲自用文件资源管理器打开 `%APPDATA%\agent-pet\pets\` 确认文件真实存在（如果看起来是空的，就手动把文件复制进去）。
+
+**Characters listed as "missing or invalid sprite sheet" / 角色显示"精灵图缺失或无效"**
+
+Patch `0001-support-v2-spritesheets.patch` was not applied before building — upstream agent-pet rejects the v2 (8×11) sheets used here. Apply the patch and rebuild.
+
+编译前没有应用 `0001-support-v2-spritesheets.patch`——上游 agent-pet 会拒绝本仓库使用的 v2（8×11）精灵图。应用补丁后重新编译即可。
+
+**The pet stops reacting to Claude Code / 宠物对 Claude Code 没有反应**
+
+Claude Code session logs occasionally contain non-UTF-8 bytes, which crash the monitor's polling loop in upstream agent-pet. Patch `0003-monitor-robustness.patch` fixes this.
+
+Claude Code 的会话日志偶尔包含非 UTF-8 字节，会让上游 agent-pet 的监控轮询持续失败。`0003-monitor-robustness.patch` 修复了这个问题。
 
 ## Character Showcase / 角色展示
 

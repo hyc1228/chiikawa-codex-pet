@@ -1,0 +1,54 @@
+diff --git a/src-tauri/src/codex_monitor.rs b/src-tauri/src/codex_monitor.rs
+index 3871985..9de1959 100644
+--- a/src-tauri/src/codex_monitor.rs
++++ b/src-tauri/src/codex_monitor.rs
+@@ -237,8 +237,11 @@ async fn poll_jsonl_source(
+ 
+     let mut file = File::open(&path)?;
+     file.seek(SeekFrom::Start(cursor.offset))?;
+-    let mut appended = String::new();
+-    file.read_to_string(&mut appended)?;
++    // Lossy read: session logs can contain non-UTF-8 bytes, and an incremental
++    // offset may land inside a multi-byte character.
++    let mut appended_bytes = Vec::new();
++    file.read_to_end(&mut appended_bytes)?;
++    let appended = String::from_utf8_lossy(&appended_bytes).into_owned();
+     cursor.offset = len;
+ 
+     for line in appended.lines() {
+@@ -517,8 +520,9 @@ fn latest_activity_in_file(
+     let start = len.saturating_sub(TAIL_BYTES);
+     file.seek(SeekFrom::Start(start))?;
+ 
+-    let mut tail = String::new();
+-    file.read_to_string(&mut tail)?;
++    let mut tail_bytes = Vec::new();
++    file.read_to_end(&mut tail_bytes)?;
++    let tail = String::from_utf8_lossy(&tail_bytes).into_owned();
+     let lines = if start > 0 {
+         tail.lines().skip(1).collect::<Vec<_>>()
+     } else {
+diff --git a/src-tauri/src/pet.rs b/src-tauri/src/pet.rs
+index 91a1ae1..c55143d 100644
+--- a/src-tauri/src/pet.rs
++++ b/src-tauri/src/pet.rs
+@@ -303,7 +303,18 @@ fn scan_pet_dir(dir: &Path, pets: &mut Vec<PetInfo>, seen: &mut std::collections
+                         }
+ 
+                         let has_spritesheet =
+-                            resolve_spritesheet_path(&path, &config.spritesheet_path).is_ok();
++                            match resolve_spritesheet_path(&path, &config.spritesheet_path) {
++                                Ok(_) => true,
++                                Err(e) => {
++                                    log::warn!(
++                                        "pet '{}' spritesheet rejected ({}): {}",
++                                        config.id,
++                                        path.display(),
++                                        e
++                                    );
++                                    false
++                                }
++                            };
+ 
+                         // Deduplicate by id; user dir takes precedence over builtin
+                         if seen.insert(config.id.clone()) {

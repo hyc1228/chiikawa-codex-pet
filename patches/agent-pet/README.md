@@ -26,4 +26,14 @@ Adds a **Cursor IDE** live source to agent-pet, alongside the built-in Codex/Cla
 
 为 agent-pet 新增 **Cursor IDE** 监控源（与内置的 Codex/Claude Code/opencode/OpenClaw/Hermes/Antigravity 并列）。它以只读方式轮询 Cursor `globalStorage/state.vscdb` 中的 `composerHeaders` 表（使用内嵌的 rusqlite，不依赖系统 sqlite3，Windows 可用）。agent 干活时宠物播放工作动画、气泡显示最近动作；等待确认时播放等待动画。
 
-Apply 0001 first, then 0002. / 先应用 0001，再应用 0002。
+## 0003-monitor-robustness.patch (recommended / 推荐)
+
+Two robustness fixes for the live-source monitors / 监控可靠性修复两则：
+
+- `codex_monitor.rs`: JSONL session logs (e.g. Claude Code) can contain non-UTF-8 bytes, and incremental reads can start mid-way through a multi-byte character — either one made the strict UTF-8 read fail on every poll, so the pet stopped reacting to that tool entirely. Reads are now lossy (`from_utf8_lossy`).
+- `pet.rs`: when a sprite sheet is rejected during the pet scan, the reason is now logged (`RUST_LOG=info`), instead of the pet silently showing as "missing or invalid sprite sheet".
+
+- `codex_monitor.rs`：JSONL 会话日志（如 Claude Code）可能含非 UTF-8 字节，增量读取也可能从多字节字符中间开始——两者都会让严格 UTF-8 读取每轮失败，宠物从此对该工具毫无反应。现改为容错读取（`from_utf8_lossy`）。
+- `pet.rs`：扫描宠物时若精灵图被拒，现在会把具体原因写进日志（`RUST_LOG=info`），而不是只显示"精灵图缺失或无效"。
+
+Apply in numeric order: 0001 → 0002 → 0003 (0002 may be skipped; 0003 applies cleanly after 0001 alone, offsets permitting, but the ordered sequence is what this repo verifies). / 按编号顺序应用：0001 → 0002 → 0003（本仓库验证的是完整顺序组合）。
