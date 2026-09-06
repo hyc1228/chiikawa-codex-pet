@@ -62,6 +62,7 @@ Upstream agent-pet currently only accepts v1 sprite sheets (8×9 grid, 1536×187
 | `0001-support-v2-spritesheets.patch` | Accept v2 (8×11) sprite sheets in the renderer and validator / 让渲染器和校验器接受 v2（8×11）精灵图 | Yes / 必需 |
 | `0002-add-cursor-monitor.patch` | Add a Cursor IDE live source (polls Cursor's session database via bundled SQLite) / 新增 Cursor IDE 监控源（通过内嵌 SQLite 轮询 Cursor 的会话数据库） | Optional / 可选 |
 | `0003-monitor-robustness.patch` | Keep the Claude Code monitor alive when session logs contain non-UTF-8 bytes, and log the reason whenever a sprite sheet is rejected / 会话日志含非 UTF-8 字节时 Claude Code 监控不再罢工，并在精灵图被拒时输出具体原因 | Recommended / 推荐 |
+| `0004-pet-behavior.patch` | Codex-style pet feel: dragging the pet plays the drag-sway rows (direction-aware, e.g. Chiikawa's crying sway), and the working pose is held long enough to bridge gaps between agent events so the pet visibly "thinks" through a turn / 还原 Codex 桌宠手感：拖拽时按方向播放摇摆行（如吉伊的哭哭摇摆），并延长工作姿势保持时间，让宠物在 agent 思考期间持续呈现思考状态 | Recommended / 推荐 |
 
 Apply the patches in numeric order. / 请按编号顺序应用补丁。
 
@@ -75,7 +76,7 @@ Send this prompt to Claude Code (or any coding agent). Prerequisites: Node.js 18
 请帮我安装 agent-pet 桌宠并使用 chiikawa-codex-pet 的角色：
 1. 克隆 https://github.com/xiangking/agent-pet 和 https://github.com/hyc1228/chiikawa-codex-pet。
 2. 在 agent-pet 目录中按编号顺序 git apply 应用 chiikawa-codex-pet/patches/agent-pet/ 下的
-   0001、0002、0003 三个 .patch 文件。
+   0001、0002、0003、0004 四个 .patch 文件。
 3. 把 chiikawa、usagi、hachiware 三个角色文件夹（各含 pet.json 和 spritesheet.webp）
    复制到 agent-pet 仓库根目录的 pets/ 文件夹里（内置宠物目录，任何方式启动都能找到）。
    注意：不要放到 %APPDATA%，如果你运行在沙箱/打包应用里，写 AppData 会被虚拟化重定向，
@@ -95,6 +96,7 @@ cd agent-pet
 git apply ../chiikawa-codex-pet/patches/agent-pet/0001-support-v2-spritesheets.patch
 git apply ../chiikawa-codex-pet/patches/agent-pet/0002-add-cursor-monitor.patch
 git apply ../chiikawa-codex-pet/patches/agent-pet/0003-monitor-robustness.patch
+git apply ../chiikawa-codex-pet/patches/agent-pet/0004-pet-behavior.patch
 cp -r ../chiikawa-codex-pet/chiikawa ../chiikawa-codex-pet/usagi ../chiikawa-codex-pet/hachiware pets/
 npm install
 npm run tauri build

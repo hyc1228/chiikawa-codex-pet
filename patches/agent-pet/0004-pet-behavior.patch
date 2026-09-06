@@ -1,0 +1,104 @@
+diff --git a/src/App.jsx b/src/App.jsx
+index 3ff041b..bd76455 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -51,6 +51,13 @@ function App() {
+   const frameRef = useRef(0)
+   const stateRef = useRef('idle')
+   const stateStartRef = useRef(Date.now())
++  const dragPendingRef = useRef(false)
++  const dragActiveRef = useRef(false)
++  const dragEndTimerRef = useRef(null)
++  const dragPendingTimerRef = useRef(null)
++  const dragLastXRef = useRef(null)
++  const dragDirRef = useRef(null)
++  const suppressClickUntilRef = useRef(0)
+   const displayWidth = CELL_WIDTH * petScale
+   const displayHeight = CELL_HEIGHT * petScale
+   const windowWidth = Math.max(displayWidth, MIN_WINDOW_WIDTH)
+@@ -197,7 +204,10 @@ function App() {
+       waving: 2000,
+       jumping: 2000,
+       failed: 3000,
+-      running: 5000,
++      // Claude/Codex only write log events at discrete steps (tool calls,
++      // replies); hold the working pose long enough to bridge the gaps so
++      // the pet visibly "thinks" through a whole turn.
++      running: 20000,
+       'running-right': 5000,
+       'running-left': 5000,
+       waiting: 10000,
+@@ -315,7 +325,60 @@ function App() {
+     }
+   }
+ 
++  const setLocalPetState = (newState) => {
++    stateRef.current = newState
++    setCurrentState(newState)
++    frameRef.current = 0
++    setCurrentFrame(0)
++    stateStartRef.current = Date.now()
++  }
++
++  // Drag reaction (Codex pet behavior): while the pet window is being dragged,
++  // play the crying drag-sway rows — running-right / running-left picked by the
++  // horizontal drag direction — and settle back to idle when movement stops.
++  useEffect(() => {
++    const unlistenMoved = getCurrentWindow().onMoved((event) => {
++      if (!dragPendingRef.current) return
++      const x = event?.payload?.x
++      const lastX = dragLastXRef.current
++      if (typeof x === 'number') dragLastXRef.current = x
++      dragActiveRef.current = true
++
++      let desired = dragDirRef.current || 'running-right'
++      if (typeof x === 'number' && typeof lastX === 'number' && x !== lastX) {
++        desired = x > lastX ? 'running-right' : 'running-left'
++      }
++      if (stateRef.current !== desired) {
++        dragDirRef.current = desired
++        setLocalPetState(desired)
++      } else {
++        stateStartRef.current = Date.now()
++      }
++
++      if (dragEndTimerRef.current) clearTimeout(dragEndTimerRef.current)
++      dragEndTimerRef.current = setTimeout(() => {
++        dragActiveRef.current = false
++        dragPendingRef.current = false
++        dragLastXRef.current = null
++        dragDirRef.current = null
++        suppressClickUntilRef.current = Date.now() + 400
++        setLocalPetState('idle')
++      }, 300)
++    })
++    return () => {
++      unlistenMoved.then(f => f())
++      if (dragEndTimerRef.current) clearTimeout(dragEndTimerRef.current)
++      if (dragPendingTimerRef.current) clearTimeout(dragPendingTimerRef.current)
++    }
++  }, [])
++
+   const handleTrigger = async (messageType) => {
++    if (
++      messageType === 'jumping' &&
++      (dragActiveRef.current || Date.now() < suppressClickUntilRef.current)
++    ) {
++      return
++    }
+     try {
+       const newState = await invoke('trigger_state', { messageType })
+       stateRef.current = newState
+@@ -445,6 +508,12 @@ function App() {
+   const handlePetMouseDown = async (event) => {
+     if (event.button !== 0) return
+ 
++    dragPendingRef.current = true
++    if (dragPendingTimerRef.current) clearTimeout(dragPendingTimerRef.current)
++    dragPendingTimerRef.current = setTimeout(() => {
++      if (!dragActiveRef.current) dragPendingRef.current = false
++    }, 5000)
++
+     try {
+       await getCurrentWindow().startDragging()
+     } catch (e) {

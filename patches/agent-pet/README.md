@@ -36,4 +36,14 @@ Two robustness fixes for the live-source monitors / 监控可靠性修复两则�
 - `codex_monitor.rs`：JSONL 会话日志（如 Claude Code）可能含非 UTF-8 字节，增量读取也可能从多字节字符中间开始——两者都会让严格 UTF-8 读取每轮失败，宠物从此对该工具毫无反应。现改为容错读取（`from_utf8_lossy`）。
 - `pet.rs`：扫描宠物时若精灵图被拒，现在会把具体原因写进日志（`RUST_LOG=info`），而不是只显示"精灵图缺失或无效"。
 
-Apply in numeric order: 0001 → 0002 → 0003 (0002 may be skipped; 0003 applies cleanly after 0001 alone, offsets permitting, but the ordered sequence is what this repo verifies). / 按编号顺序应用：0001 → 0002 → 0003（本仓库验证的是完整顺序组合）。
+## 0004-pet-behavior.patch (recommended / 推荐)
+
+Restores two behaviors from the Codex desktop pet that upstream agent-pet lacks / 还原上游 agent-pet 缺失的两个 Codex 桌宠行为：
+
+- **Drag reaction**: dragging the pet window plays the sprite sheet's drag-sway rows (rows 2–3), picked by horizontal drag direction — Chiikawa cries and sways, Hachiware and Usagi wiggle per their own art. The pet settles back to idle ~0.3s after movement stops, and a drag no longer triggers the click-jump.
+- **Sustained working pose**: agents only write log events at discrete steps (tool calls, replies), so the working pose previously flashed for 5 seconds and reset. It is now held for 20 seconds per event, so the pet visibly "thinks" through a whole turn.
+
+- **拖拽反应**：拖动宠物窗口时按水平方向播放精灵图的摇摆行（第 2–3 行）——吉伊哭哭摇摆，小八和乌萨奇按各自的画开心晃动。移动停止约 0.3 秒后回到待机，拖拽结束不再误触发点击跳跃。
+- **持续思考姿势**：agent 只在离散步骤（工具调用、回复）时写日志，此前工作姿势只闪现 5 秒就复位。现在每次事件保持 20 秒，宠物在整轮思考期间都会呈现思考状态。
+
+Apply in numeric order: 0001 → 0002 → 0003 → 0004 (0002 may be skipped; the full ordered sequence is what this repo verifies). / 按编号顺序应用：0001 → 0002 → 0003 → 0004（本仓库验证的是完整顺序组合）。
